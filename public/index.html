@@ -32,26 +32,26 @@
 
   <main class="container page-main">
     <section class="hero" aria-labelledby="page-title">
-      <p class="kicker">Track 8 · Platform Observability · Streaming HTMLRewriter</p>
+      <p class="kicker">Crawler Visibility · Non-JS HTML vs. Browser Rendering</p>
       <h1 id="page-title">Crawler SSR vs. SPA Visibility Auditor</h1>
       <p class="lede">
-        <strong>Problem &amp; Hypothesis:</strong> Verified training crawlers (<code>ClaudeBot</code>, <code>GPTBot</code>, <code>CCBot</code>) fetch raw HTML and sub-resources without executing JavaScript. Inspecting wire HTML via streaming <code>HTMLRewriter</code> for empty SPA mounts (<code>#root</code>, <code>#app</code>, <code>#__next</code>) and visible prose ratio predicts non-rendering crawler blindness—while exposing where streaming SSR (<code>&lt;template hidden&gt;</code>) and inline React Flight payloads trigger false positives in naive regex shell detectors.
+        Non-rendering crawlers (<code>ClaudeBot</code>, <code>GPTBot</code>, <code>CCBot</code>) read raw wire HTML without running JavaScript. This workbench audits what those crawlers extract in <a href="https://web.dev/articles/rendering-on-the-web" target="_blank" rel="noopener noreferrer">SSR vs. CSR</a> pages using streaming <a href="https://developers.cloudflare.com/workers/runtime-apis/html-rewriter/" target="_blank" rel="noopener noreferrer"><code>HTMLRewriter</code></a>, and compares it side by side with what a browser renders.
       </p>
     </section>
 
-    <section class="why-callout" aria-label="Falsifiable hypothesis signals and starting steps">
+    <section class="why-callout" aria-label="Why this matters, what this opens up, and how the tests work">
       <div class="why-callout-grid">
         <div class="why-callout-item">
-          <span class="why-label">Confirm signal</span>
-          <p>Comparing <code>/fixtures/ssr</code> against <code>/fixtures/empty-spa</code> shows <code>0</code> raw crawler words inside <code>&lt;div id="root"&gt;&lt;/div&gt;</code> while the live JS preview renders ~190 words—matching the empirical <code>6%</code> CSR vs. <code>55%</code> SSR bare-URL recall gap.</p>
+          <span class="why-label">Why this matters</span>
+          <p>When a page ships an empty <a href="https://developer.mozilla.org/en-US/docs/Glossary/SPA" target="_blank" rel="noopener noreferrer">SPA</a> shell (<code>&lt;div id="root"&gt;&lt;/div&gt;</code>) and fills in text with client-side JavaScript, non-rendering crawlers record zero visible prose—creating the <code>6%</code> CSR vs. <code>55%</code> SSR recall gap measured in <a href="https://aifoc.us/influencing-model-output-with-urls/" target="_blank" rel="noopener noreferrer">URLs in Models</a>.</p>
         </div>
         <div class="why-callout-item">
-          <span class="why-label">Falsify signal</span>
-          <p><code>/fixtures/streaming-falsify</code> pairs an empty <code>#root</code> div with deferred prose inside <code>&lt;template hidden&gt;</code> and React Flight / <code>__NEXT_DATA__</code> payloads: a naive empty-mount regex misclassifies it as an empty SPA shell.</p>
+          <span class="why-label">What this opens up</span>
+          <p>Exposing JS-only crawler blind spots before a page ships. Teams can inspect raw wire prose versus rendered DOM words side by side, audit public HTTPS URLs behind an <a href="https://owasp.org/www-community/attacks/Server_Side_Request_Forgery" target="_blank" rel="noopener noreferrer">SSRF</a> guard, and distinguish genuine empty shells from streaming SSR pages.</p>
         </div>
         <div class="why-callout-item">
-          <span class="why-label">What to try first</span>
-          <p>Audit <strong>Empty Client SPA Shell</strong> side-by-side with its rendered iframe, trigger <strong>Streaming SSR Falsification</strong>, then test the <strong>SSRF Guard</strong> or paste raw HTML.</p>
+          <span class="why-label">How the tests work</span>
+          <p>Test 4 live Worker fixtures below (<code>Pure SSR</code>, <code>Hydration-Heavy</code>, <code>Empty SPA</code>, and <code>Streaming Falsification</code>), inspect any public HTTPS URL, or paste raw HTML. The streaming parser separates visible text from <code>&lt;script&gt;</code>, hydration JSON, and hidden <code>&lt;template&gt;</code> chunks.</p>
         </div>
       </div>
     </section>
@@ -66,13 +66,13 @@
     <section class="try-section" aria-labelledby="try-heading">
       <div class="section-header">
         <h2 id="try-heading">3 Things To Try</h2>
-        <span id="try-feedback" class="inline-status" aria-live="polite"></span>
+        <span id="try-feedback" class="inline-status" aria-live="polite">Compare what a non-JS crawler extracts against what your browser renders</span>
       </div>
       <div class="try-grid">
         <article class="try-card">
           <h3>1. Compare SSR vs. Empty SPA</h3>
           <p>
-            Audits <code>/fixtures/empty-spa</code> as raw non-JS HTML (<code>0</code> visible words in <code>#root</code>) while rendering the exact same URL inside the browser preview iframe (~190 words after JS runs).
+            Audits <code>/fixtures/empty-spa</code> as raw HTML (<code>0</code> visible words in <code>#root</code>) beside the exact same URL rendered in a browser iframe (~190 words after JS runs).
           </p>
           <div class="try-actions">
             <button type="button" id="try-empty-spa-btn" class="primary-btn">Audit Empty SPA Shell</button>
@@ -83,7 +83,7 @@
         <article class="try-card">
           <h3>2. Trigger Streaming Falsification</h3>
           <p>
-            Audits <code>/fixtures/streaming-falsify</code>, where an empty <code>#root</code> triggers a naive regex false positive despite deferred <code>&lt;template hidden&gt;</code> prose and Flight payloads in the wire response.
+            Audits <code>/fixtures/streaming-falsify</code>, where an empty <code>#root</code> fools naive regex checks even though deferred prose sits in <code>&lt;template hidden&gt;</code> and Flight payloads.
           </p>
           <div class="try-actions">
             <button type="button" id="try-falsify-btn" class="primary-btn">Run Falsification Case</button>
@@ -94,7 +94,7 @@
         <article class="try-card">
           <h3>3. Probe SSRF Guard &amp; Live URL</h3>
           <p>
-            Fires blocked private/metadata probes (<code>169.254.169.254</code>, <code>127.0.0.1</code>, <code>[::1]</code>, <code>http://</code>) against <code>POST /api/audit-url</code> and audits a live public HTTPS URL.
+            Sends blocked private/metadata targets (<code>169.254.169.254</code>, <code>127.0.0.1</code>, <code>[::1]</code>, <code>http://</code>) to verify the SSRF block, then audits a real public HTTPS page.
           </p>
           <div class="try-actions">
             <button type="button" id="try-ssrf-suite-btn" class="primary-btn">Run SSRF Block Probes</button>
@@ -490,6 +490,24 @@
         All remote URL fetches pass through manual-redirect SSRF validation and bounded streaming reads in <code>src/ssrf.ts</code> before <code>src/auditor.ts</code> extracts metrics without executing fetched JavaScript.
       </figcaption>
     </figure>
+
+    <details class="glossary-panel">
+      <summary>Key terms &amp; further reading</summary>
+      <dl class="glossary-list">
+        <dt><a href="https://web.dev/articles/rendering-on-the-web" target="_blank" rel="noopener noreferrer">SSR vs. CSR (Server-Side vs. Client-Side Rendering)</a></dt>
+        <dd>SSR sends finished HTML prose in the initial HTTP response, whereas CSR sends a minimal shell and builds the page text in the browser with JavaScript.</dd>
+        <dt><a href="https://developer.mozilla.org/en-US/docs/Glossary/SPA" target="_blank" rel="noopener noreferrer">Empty SPA shell</a></dt>
+        <dd>A single-page application document whose body contains only an empty mount element like <code>&lt;div id="root"&gt;&lt;/div&gt;</code> until client scripts execute.</dd>
+        <dt><a href="https://developers.cloudflare.com/workers/runtime-apis/html-rewriter/" target="_blank" rel="noopener noreferrer">Cloudflare <code>HTMLRewriter</code></a></dt>
+        <dd>A streaming HTML parser that inspects elements and text chunks directly on the wire without executing page JavaScript.</dd>
+        <dt><a href="https://react.dev/reference/react-dom/client/hydrateRoot" target="_blank" rel="noopener noreferrer">Hydration &amp; React Flight payloads</a></dt>
+        <dd>Inline serialized state blobs (such as <code>__NEXT_DATA__</code> or <code>self.__next_f.push</code>) embedded inside <code>&lt;script&gt;</code> tags so client code can attach interactivity to server markup.</dd>
+        <dt><a href="https://owasp.org/www-community/attacks/Server_Side_Request_Forgery" target="_blank" rel="noopener noreferrer">SSRF (Server-Side Request Forgery) guard</a></dt>
+        <dd>Validation blocking server-side fetchers from reaching private networks, loopback addresses, metadata endpoints, or unsafe redirect targets.</dd>
+        <dt><a href="https://datatracker.ietf.org/wg/aipref/about/" target="_blank" rel="noopener noreferrer"><code>X-Robots-Tag</code> &amp; IETF <code>aipref</code> (<code>Content-Usage</code>)</a></dt>
+        <dd>HTTP response headers declaring indexing and AI training preferences to automated crawlers alongside raw HTML.</dd>
+      </dl>
+    </details>
   </main>
 </body>
 </html>

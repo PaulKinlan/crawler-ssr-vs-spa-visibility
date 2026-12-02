@@ -232,7 +232,9 @@
     font-weight: 600;
     line-height: 1.3;
     max-inline-size: 100%;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    flex-shrink: 0;
+    overflow-wrap: normal;
   }
 
   .pill-ok {
@@ -617,7 +619,8 @@
     font-family: var(--font-mono);
     font-size: 0.73rem;
     color: var(--accent);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .fx-btn-desc {
@@ -721,7 +724,8 @@
     padding: 0.8rem 1rem;
     font-size: 0.88rem;
     font-family: var(--font-mono);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .verdict-header {
@@ -769,14 +773,16 @@
     font-family: var(--font-mono);
     font-size: 1.15rem;
     color: var(--ink);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .kpi-sub {
     font-family: var(--font-mono);
     font-size: 0.7rem;
     color: var(--ink-muted);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .verdict-details-grid {
@@ -888,7 +894,8 @@
   .directives-text {
     font-family: var(--font-mono);
     color: var(--ink);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .split-workbench {
@@ -934,7 +941,8 @@
     line-height: 1.6;
     color: var(--ink);
     white-space: pre-wrap;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .extracted-prose-empty {
@@ -953,7 +961,8 @@
   .extracted-prose-muted {
     font-size: 0.8rem;
     color: var(--ink-muted);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .code-view {
@@ -1017,6 +1026,8 @@
 
   .table-wrap {
     overflow-x: auto;
+    max-inline-size: 100%;
+    -webkit-overflow-scrolling: touch;
   }
 
   .matrix-table {
@@ -1040,11 +1051,30 @@
     letter-spacing: 0.04em;
     color: var(--ink-muted);
     background: var(--surface-subtle);
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  .matrix-table td {
+    overflow-wrap: break-word;
+    word-break: normal;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .matrix-table td:first-child {
+    min-inline-size: 13rem;
   }
 
   .matrix-table td.mono-cell {
     font-family: var(--font-mono);
     font-size: 0.78rem;
+    white-space: nowrap;
+  }
+
+  .matrix-table td:nth-child(7),
+  .matrix-table td:nth-child(8) {
+    white-space: nowrap;
   }
 
   .empty-cell {
@@ -1202,7 +1232,8 @@
     font-size: 0.9rem;
     line-height: 1.3;
     color: var(--ink);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .arch-node-broker .arch-node-title {
@@ -1234,7 +1265,8 @@
     border: 1px solid var(--hairline);
     color: var(--ink);
     min-inline-size: 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .arch-code-allow {
@@ -1265,7 +1297,8 @@
   .arch-footnote,
   .arch-note,
   .arch-worker-desc {
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .arch-footnote {
@@ -1374,7 +1407,7 @@
     }
   }
 
-  @container arch-diagram (min-width: 880px) {
+  @container arch-diagram (min-width: 960px) {
     .arch-flow {
       grid-template-columns: minmax(175px, 0.95fr) auto minmax(260px, 1.35fr) auto minmax(215px, 1.05fr);
       align-items: stretch;
@@ -1402,6 +1435,50 @@
     padding-block-start: 0.6rem;
     border-block-start: 1px solid var(--hairline);
     font-size: 0.84rem;
+    color: var(--ink-muted);
+  }
+
+  .glossary-panel {
+    background: var(--surface);
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius);
+    padding: 0.9rem 1.1rem;
+  }
+
+  .glossary-panel > summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.94rem;
+    color: var(--ink);
+    list-style-position: inside;
+  }
+
+  .glossary-panel[open] > summary {
+    margin-block-end: 0.8rem;
+    padding-block-end: 0.55rem;
+    border-block-end: 1px solid var(--hairline);
+  }
+
+  .glossary-list {
+    margin: 0;
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  .glossary-list dt {
+    font-weight: 600;
+    font-size: 0.88rem;
+    color: var(--ink);
+  }
+
+  .glossary-list dt a {
+    color: var(--link-accent);
+  }
+
+  .glossary-list dd {
+    margin: 0.15rem 0 0;
+    font-size: 0.84rem;
+    line-height: 1.5;
     color: var(--ink-muted);
   }
 
