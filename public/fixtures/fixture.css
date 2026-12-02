@@ -1,0 +1,120 @@
+:root {
+  color-scheme: light dark;
+  --fx-bg: #faf8f4;
+  --fx-surface: #ffffff;
+  --fx-border: #e4dfd3;
+  --fx-ink: #161614;
+  --fx-muted: #57534e;
+  --fx-ok-bg: #dcfce7;
+  --fx-ok-ink: #166534;
+  --fx-warn-bg: #fef3c7;
+  --fx-warn-ink: #92400e;
+  --fx-danger-bg: #fee2e2;
+  --fx-danger-ink: #991b1b;
+  --fx-info-bg: #eff6ff;
+  --fx-info-ink: #1d4ed8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fx-bg: #1c1a17;
+    --fx-surface: #25221e;
+    --fx-border: #3d3830;
+    --fx-ink: #eae5dc;
+    --fx-muted: #b8b0a4;
+    --fx-ok-bg: #172e22;
+    --fx-ok-ink: #4ade80;
+    --fx-warn-bg: #362a17;
+    --fx-warn-ink: #fcd34d;
+    --fx-danger-bg: #381e1e;
+    --fx-danger-ink: #fca5a5;
+    --fx-info-bg: #1e2a3d;
+    --fx-info-ink: #60a5fa;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 1rem;
+  background: var(--fx-bg);
+  color: var(--fx-ink);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.fx-shell {
+  background: var(--fx-surface);
+  border: 1px solid var(--fx-border);
+  border-radius: 6px;
+  padding: 1rem 1.15rem;
+}
+
+.fx-header {
+  border-bottom: 1px solid var(--fx-border);
+  padding-bottom: 0.65rem;
+  margin-bottom: 0.75rem;
+}
+
+.fx-header h1 {
+  margin: 0.45rem 0 0.25rem;
+  font-size: 1.18rem;
+  line-height: 1.25;
+}
+
+.fx-meta {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--fx-muted);
+}
+
+.fx-badge {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+}
+
+.fx-badge-ok {
+  background: var(--fx-ok-bg);
+  color: var(--fx-ok-ink);
+}
+
+.fx-badge-warn {
+  background: var(--fx-warn-bg);
+  color: var(--fx-warn-ink);
+}
+
+.fx-badge-danger {
+  background: var(--fx-danger-bg);
+  color: var(--fx-danger-ink);
+}
+
+.fx-badge-info {
+  background: var(--fx-info-bg);
+  color: var(--fx-info-ink);
+}
+
+.fx-article h2 {
+  font-size: 0.96rem;
+  margin: 0.85rem 0 0.35rem;
+}
+
+.fx-article p,
+.fx-article ul {
+  margin: 0 0 0.65rem;
+}
+
+.fx-article ul {
+  padding-left: 1.25rem;
+}
+
+.fx-article li {
+  margin-bottom: 0.3rem;
+}

@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Crawler SSR vs. SPA Visibility — Non-JS HTMLRewriter Auditor</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <nav class="breadcrumb" aria-label="Primary essays and specifications">
+        <a href="https://aifoc.us/influencing-model-output-with-urls/" target="_blank" rel="noopener noreferrer">aifoc.us / URLs in Models</a>
+        <span class="sep" aria-hidden="true">/</span>
+        <a href="https://uatracer.com/" target="_blank" rel="noopener noreferrer">uatracer.com</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="https://chromestatuslite.com/" target="_blank" rel="noopener noreferrer">chromestatuslite.com</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="https://github.com/PaulKinlan/crawler-ssr-vs-spa-visibility" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="https://developers.cloudflare.com/workers/runtime-apis/html-rewriter/" target="_blank" rel="noopener noreferrer">HTMLRewriter API</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="https://datatracker.ietf.org/wg/aipref/about/" target="_blank" rel="noopener noreferrer">IETF aipref</a>
+      </nav>
+      <div class="status-pills" aria-live="polite">
+        <span id="parser-status-pill" class="pill pill-neutral">Parser: Checking…</span>
+        <span id="ssrf-status-pill" class="pill pill-ok">SSRF Guard: Active</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page-main">
+    <section class="hero" aria-labelledby="page-title">
+      <p class="kicker">Track 8 · Platform Observability · Streaming HTMLRewriter</p>
+      <h1 id="page-title">Crawler SSR vs. SPA Visibility Auditor</h1>
+      <p class="lede">
+        <strong>Problem &amp; Hypothesis:</strong> Verified training crawlers (<code>ClaudeBot</code>, <code>GPTBot</code>, <code>CCBot</code>) fetch raw HTML and sub-resources without executing JavaScript. Inspecting wire HTML via streaming <code>HTMLRewriter</code> for empty SPA mounts (<code>#root</code>, <code>#app</code>, <code>#__next</code>) and visible prose ratio predicts non-rendering crawler blindness—while exposing where streaming SSR (<code>&lt;template hidden&gt;</code>) and inline React Flight payloads trigger false positives in naive regex shell detectors.
+      </p>
+    </section>
+
+    <section class="why-callout" aria-label="Falsifiable hypothesis signals and starting steps">
+      <div class="why-callout-grid">
+        <div class="why-callout-item">
+          <span class="why-label">Confirm signal</span>
+          <p>Comparing <code>/fixtures/ssr</code> against <code>/fixtures/empty-spa</code> shows <code>0</code> raw crawler words inside <code>&lt;div id="root"&gt;&lt;/div&gt;</code> while the live JS preview renders ~190 words—matching the empirical <code>6%</code> CSR vs. <code>55%</code> SSR bare-URL recall gap.</p>
+        </div>
+        <div class="why-callout-item">
+          <span class="why-label">Falsify signal</span>
+          <p><code>/fixtures/streaming-falsify</code> pairs an empty <code>#root</code> div with deferred prose inside <code>&lt;template hidden&gt;</code> and React Flight / <code>__NEXT_DATA__</code> payloads: a naive empty-mount regex misclassifies it as an empty SPA shell.</p>
+        </div>
+        <div class="why-callout-item">
+          <span class="why-label">What to try first</span>
+          <p>Audit <strong>Empty Client SPA Shell</strong> side-by-side with its rendered iframe, trigger <strong>Streaming SSR Falsification</strong>, then test the <strong>SSRF Guard</strong> or paste raw HTML.</p>
+        </div>
+      </div>
+    </section>
+
+    <nav class="lab-jump-bar" aria-label="Quick section navigation">
+      <a class="jump-pill jump-pill-demo" href="#live-demo">&#9654; Live Interactive Auditor</a>
+      <a class="jump-pill jump-pill-code" href="#architecture-section">&lt;/&gt; Streaming Pipeline</a>
+    </nav>
+
+    <div id="live-demo" class="live-demo-anchor" tabindex="-1"></div>
+
+    <section class="try-section" aria-labelledby="try-heading">
+      <div class="section-header">
+        <h2 id="try-heading">3 Things To Try</h2>
+        <span id="try-feedback" class="inline-status" aria-live="polite"></span>
+      </div>
+      <div class="try-grid">
+        <article class="try-card">
+          <h3>1. Compare SSR vs. Empty SPA</h3>
+          <p>
+            Audits <code>/fixtures/empty-spa</code> as raw non-JS HTML (<code>0</code> visible words in <code>#root</code>) while rendering the exact same URL inside the browser preview iframe (~190 words after JS runs).
+          </p>
+          <div class="try-actions">
+            <button type="button" id="try-empty-spa-btn" class="primary-btn">Audit Empty SPA Shell</button>
+            <button type="button" id="try-ssr-btn" class="secondary-btn">Audit Pure SSR</button>
+          </div>
+        </article>
+
+        <article class="try-card">
+          <h3>2. Trigger Streaming Falsification</h3>
+          <p>
+            Audits <code>/fixtures/streaming-falsify</code>, where an empty <code>#root</code> triggers a naive regex false positive despite deferred <code>&lt;template hidden&gt;</code> prose and Flight payloads in the wire response.
+          </p>
+          <div class="try-actions">
+            <button type="button" id="try-falsify-btn" class="primary-btn">Run Falsification Case</button>
+            <button type="button" id="try-all-fixtures-btn" class="secondary-btn">Matrix All 4 Fixtures</button>
+          </div>
+        </article>
+
+        <article class="try-card">
+          <h3>3. Probe SSRF Guard &amp; Live URL</h3>
+          <p>
+            Fires blocked private/metadata probes (<code>169.254.169.254</code>, <code>127.0.0.1</code>, <code>[::1]</code>, <code>http://</code>) against <code>POST /api/audit-url</code> and audits a live public HTTPS URL.
+          </p>
+          <div class="try-actions">
+            <button type="button" id="try-ssrf-suite-btn" class="primary-btn">Run SSRF Block Probes</button>
+            <button type="button" id="try-live-url-btn" class="secondary-btn">Audit chromestatuslite.com</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel controls-panel" aria-labelledby="controls-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="controls-heading">Audit Input Source</h2>
+          <p class="panel-sub">Switch between the 4 live Worker fixtures, a public HTTPS URL (SSRF-guarded), or pasted raw HTML (<code>POST /api/analyze-html</code>).</p>
+        </div>
+        <div class="ua-picker">
+          <label for="ua-select" class="mono-label">Crawler UA</label>
+          <select id="ua-select" class="select-input">
+            <option value="claudebot">ClaudeBot (Training · No JS)</option>
+            <option value="gptbot">GPTBot (Training · No JS)</option>
+            <option value="ccbot">CCBot (Common Crawl · No JS)</option>
+            <option value="googlebot">Googlebot (First-Pass Fetch)</option>
+            <option value="browser">Chrome Desktop UA (Raw HTTP)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="mode-tabs" role="tablist" aria-label="Audit modes">
+        <button type="button" role="tab" id="tab-fixtures" aria-selected="true" aria-controls="panel-fixtures" class="tab-btn is-active">Live Fixtures (4)</button>
+        <button type="button" role="tab" id="tab-url" aria-selected="false" aria-controls="panel-url" class="tab-btn">Public HTTPS URL</button>
+        <button type="button" role="tab" id="tab-html" aria-selected="false" aria-controls="panel-html" class="tab-btn">Paste Raw HTML</button>
+      </div>
+
+      <div id="panel-fixtures" role="tabpanel" aria-labelledby="tab-fixtures" class="tab-panel">
+        <div class="fixture-btn-grid">
+          <button type="button" class="fixture-card-btn" data-fixture="ssr">
+            <span class="fx-btn-title">1. Pure SSR</span>
+            <span class="fx-btn-path">/fixtures/ssr</span>
+            <span class="fx-btn-desc">0 scripts · Full prose in initial HTML</span>
+          </button>
+          <button type="button" class="fixture-card-btn" data-fixture="hydration-heavy">
+            <span class="fx-btn-title">2. Hydration-Heavy SSR</span>
+            <span class="fx-btn-path">/fixtures/hydration-heavy</span>
+            <span class="fx-btn-desc">Visible prose + large __NEXT_DATA__ &amp; JSON-LD</span>
+          </button>
+          <button type="button" class="fixture-card-btn is-selected" data-fixture="empty-spa">
+            <span class="fx-btn-title">3. Empty Client SPA Shell</span>
+            <span class="fx-btn-path">/fixtures/empty-spa</span>
+            <span class="fx-btn-desc">0 raw words in #root · ~190 words post-JS</span>
+          </button>
+          <button type="button" class="fixture-card-btn" data-fixture="streaming-falsify">
+            <span class="fx-btn-title">4. Streaming Falsification</span>
+            <span class="fx-btn-path">/fixtures/streaming-falsify</span>
+            <span class="fx-btn-desc">Empty #root + &lt;template hidden&gt; + Flight state</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="panel-url" role="tabpanel" aria-labelledby="tab-url" class="tab-panel" hidden>
+        <form id="url-audit-form" class="url-form">
+          <label for="target-url-input" class="sr-only">Public HTTPS URL to audit</label>
+          <input
+            type="url"
+            id="target-url-input"
+            class="text-input"
+            placeholder="https://chromestatuslite.com/"
+            value="https://chromestatuslite.com/"
+            required
+          >
+          <button type="submit" id="run-url-audit-btn" class="primary-btn">Fetch &amp; Audit Raw HTML</button>
+        </form>
+        <div class="preset-row">
+          <span class="mono-label">Public presets:</span>
+          <button type="button" class="chip-btn" data-preset-url="https://chromestatuslite.com/">chromestatuslite.com (SSR)</button>
+          <button type="button" class="chip-btn" data-preset-url="https://aifoc.us/influencing-model-output-with-urls/">aifoc.us essay (SSR)</button>
+          <button type="button" class="chip-btn" data-preset-url="https://example.com/">example.com (Minimal)</button>
+        </div>
+        <div class="preset-row ssrf-row">
+          <span class="mono-label">SSRF block probes:</span>
+          <button type="button" class="chip-btn chip-danger" data-ssrf-url="https://169.254.169.254/latest/meta-data/">169.254.169.254 (Metadata)</button>
+          <button type="button" class="chip-btn chip-danger" data-ssrf-url="https://127.0.0.1/">127.0.0.1 (Loopback)</button>
+          <button type="button" class="chip-btn chip-danger" data-ssrf-url="https://[::1]/">[::1] (IPv6 Loopback)</button>
+          <button type="button" class="chip-btn chip-danger" data-ssrf-url="https://10.0.0.1/admin">10.0.0.1 (RFC1918)</button>
+          <button type="button" class="chip-btn chip-danger" data-ssrf-url="https://100.64.0.1/">100.64.0.1 (CGNAT)</button>
+          <button type="button" class="chip-btn chip-danger" data-ssrf-url="http://example.com/">http:// (Non-HTTPS)</button>
+        </div>
+        <div id="ssrf-probe-results" class="ssrf-results" hidden></div>
+      </div>
+
+      <div id="panel-html" role="tabpanel" aria-labelledby="tab-html" class="tab-panel" hidden>
+        <div class="preset-row">
+          <span class="mono-label">Load snippet:</span>
+          <button type="button" class="chip-btn" data-html-preset="rsc-flight">Next.js App Router (self.__next_f.push)</button>
+          <button type="button" class="chip-btn" data-html-preset="spa-clinical">SPA Shell (Empty &lt;app-root&gt;)</button>
+          <button type="button" class="chip-btn" data-html-preset="clean-ssr">Clean Static SSR Article</button>
+        </div>
+        <form id="html-audit-form" class="html-form">
+          <label for="raw-html-input" class="sr-only">Raw HTML to analyze</label>
+          <textarea
+            id="raw-html-input"
+            class="code-textarea"
+            rows="8"
+            spellcheck="false"
+            placeholder="Paste raw HTML captured via curl or View Source..."
+          ></textarea>
+          <div class="html-form-footer">
+            <div class="header-sim-fields">
+              <label class="field-inline">
+                <span class="mono-label">X-Robots-Tag</span>
+                <input type="text" id="paste-x-robots" class="text-input text-input-sm" placeholder="e.g. index, follow">
+              </label>
+              <label class="field-inline">
+                <span class="mono-label">Content-Usage</span>
+                <input type="text" id="paste-content-usage" class="text-input text-input-sm" placeholder="e.g. train-ai=n, search=y">
+              </label>
+            </div>
+            <button type="submit" id="run-html-audit-btn" class="primary-btn">Analyze Raw HTML</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section id="error-banner" class="error-banner" role="alert" hidden></section>
+
+    <section class="panel results-panel" aria-labelledby="verdict-heading">
+      <div class="verdict-header">
+        <div>
+          <p class="mono-label" id="audited-source-label">Target: /fixtures/empty-spa</p>
+          <h2 id="verdict-heading">Audit Verdict</h2>
+        </div>
+        <div class="verdict-badges">
+          <span id="classification-pill" class="pill pill-neutral">Pending…</span>
+          <span id="parser-engine-pill" class="pill pill-neutral">Engine: —</span>
+        </div>
+      </div>
+
+      <div class="kpi-grid" aria-label="Extracted HTML metrics">
+        <div class="kpi-card">
+          <span class="kpi-label">Raw HTML Bytes</span>
+          <strong id="kpi-raw-bytes" class="kpi-value">—</strong>
+          <span id="kpi-text-ratio" class="kpi-sub">Text ratio: —</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Non-JS Visible Words</span>
+          <strong id="kpi-visible-words" class="kpi-value">—</strong>
+          <span id="kpi-noscript-words" class="kpi-sub">&lt;noscript&gt;: —</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Browser Post-JS Words</span>
+          <strong id="kpi-rendered-words" class="kpi-value">—</strong>
+          <span id="kpi-word-delta" class="kpi-sub">Delta: —</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">&lt;script&gt; Footprint</span>
+          <strong id="kpi-script-bytes" class="kpi-value">—</strong>
+          <span id="kpi-script-counts" class="kpi-sub">— tags</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Hydration / Flight Bytes</span>
+          <strong id="kpi-hydration-bytes" class="kpi-value">—</strong>
+          <span id="kpi-template-words" class="kpi-sub">&lt;template&gt;: —</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Empty SPA Mounts</span>
+          <strong id="kpi-empty-mounts" class="kpi-value">—</strong>
+          <span id="kpi-directives-short" class="kpi-sub">Directives: —</span>
+        </div>
+      </div>
+
+      <div class="verdict-details-grid">
+        <div class="detail-box">
+          <h3>Classification Evidence</h3>
+          <ul id="classification-reasons" class="evidence-list"></ul>
+          <div class="framework-row">
+            <span class="mono-label">Detected signatures:</span>
+            <div id="framework-chips" class="chip-list"></div>
+          </div>
+        </div>
+
+        <div id="detector-diff-box" class="detail-box detector-box">
+          <div class="detector-head">
+            <h3>Naive Regex vs. Streaming HTMLRewriter</h3>
+            <span id="false-positive-pill" class="pill pill-neutral">—</span>
+          </div>
+          <dl class="diff-dl">
+            <div class="diff-row">
+              <dt>Naive Empty-Mount Regex</dt>
+              <dd id="naive-mount-verdict">—</dd>
+            </div>
+            <div class="diff-row">
+              <dt>Naive Tag-Strip Word Count</dt>
+              <dd id="naive-strip-words">—</dd>
+            </div>
+            <div class="diff-row">
+              <dt>Streaming-Aware Classification</dt>
+              <dd id="aware-verdict">—</dd>
+            </div>
+          </dl>
+          <p id="detector-explanation" class="detector-explanation">—</p>
+        </div>
+      </div>
+
+      <div class="directives-bar">
+        <span class="mono-label">Crawler Policy Headers &amp; Meta:</span>
+        <span id="directives-full-summary" class="directives-text">—</span>
+      </div>
+    </section>
+
+    <section class="split-workbench" aria-label="Side-by-side non-JS crawler view versus live rendered preview">
+      <div class="panel split-pane">
+        <div class="panel-header">
+          <div>
+            <h2>Non-JS Crawler Raw View</h2>
+            <p class="panel-sub">Exact bytes and visible text extracted over HTTP without running JavaScript.</p>
+          </div>
+          <div class="view-switch" role="group" aria-label="Raw view mode">
+            <button type="button" id="raw-mode-prose" class="mini-btn is-active">Visible Prose</button>
+            <button type="button" id="raw-mode-html" class="mini-btn">Wire HTML</button>
+            <button type="button" id="raw-mode-json" class="mini-btn">Full JSON</button>
+          </div>
+        </div>
+        <div id="crawler-prose-panel" class="prose-box">
+          <div id="crawler-prose-meta" class="mono-note"></div>
+          <p id="crawler-prose-text" class="extracted-prose"></p>
+          <div id="crawler-hidden-block" class="hidden-extract-box" hidden>
+            <span class="mono-label">Deferred &lt;template&gt; / [hidden] text (not in visible DOM):</span>
+            <p id="crawler-hidden-text" class="extracted-prose-muted"></p>
+          </div>
+          <div id="crawler-noscript-block" class="hidden-extract-box" hidden>
+            <span class="mono-label">&lt;noscript&gt; fallback text:</span>
+            <p id="crawler-noscript-text" class="extracted-prose-muted"></p>
+          </div>
+        </div>
+        <pre id="crawler-code-wrap" class="code-view" tabindex="0" hidden><code id="crawler-code-view" data-lang="plain"></code></pre>
+      </div>
+
+      <div class="panel split-pane">
+        <div class="panel-header">
+          <div>
+            <h2>Live Rendered Frame Preview</h2>
+            <p class="panel-sub" id="preview-frame-sub">Real browser execution of the same fixture URL inside an isolated iframe.</p>
+          </div>
+          <span id="preview-word-pill" class="pill pill-neutral">Rendered: —</span>
+        </div>
+        <div id="preview-frame-container" class="preview-frame-wrap">
+          <iframe
+            id="live-preview-frame"
+            class="live-preview-frame"
+            title="Live rendered fixture preview"
+            sandbox="allow-scripts allow-same-origin"
+            src="/fixtures/empty-spa"
+          ></iframe>
+        </div>
+        <div id="preview-external-notice" class="external-notice" hidden>
+          <p id="preview-external-text"></p>
+          <a id="preview-external-link" class="secondary-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Open Target in New Tab</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel matrix-panel" aria-labelledby="matrix-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="matrix-heading">4-Fixture Visibility &amp; Falsification Matrix</h2>
+          <p class="panel-sub">Side-by-side metrics across all four Worker fixtures showing raw wire bytes, visible prose, deferred template prose, hydration weight, and naive detector false positives.</p>
+        </div>
+        <button type="button" id="refresh-matrix-btn" class="secondary-btn">Run All 4 Fixtures</button>
+      </div>
+      <div class="table-wrap">
+        <table class="matrix-table">
+          <thead>
+            <tr>
+              <th>Fixture</th>
+              <th>Raw Bytes</th>
+              <th>Visible Words</th>
+              <th>&lt;template&gt; Words</th>
+              <th>Hydration Bytes</th>
+              <th>Empty Mounts</th>
+              <th>Naive Regex</th>
+              <th>Streaming-Aware Verdict</th>
+            </tr>
+          </thead>
+          <tbody id="matrix-tbody">
+            <tr>
+              <td colspan="8" class="empty-cell">Loading fixture matrix…</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="concept-grid" aria-label="Empirical reference data from urls-in-models.md">
+      <article class="concept-card">
+        <h2>1. Measured Recall Gap</h2>
+        <p>
+          In <a href="https://aifoc.us/influencing-model-output-with-urls/" target="_blank" rel="noopener noreferrer">URLs in Models</a>, 31 client-rendered pages averaged <strong>6%</strong> bare-URL recall (25 scored <code>0%</code>), compared with <strong>55%</strong> across 60 server-rendered sources (arXiv, RFCs, CVEs, Wikipedia).
+        </p>
+      </article>
+      <article class="concept-card">
+        <h2>2. Common Crawl Shell Floor</h2>
+        <p>
+          Across <strong>1.04 million</strong> Common Crawl pages, <strong>0.45%</strong> shipped literal empty app mounts (averaging ~53 KB of HTML), climbing to <strong>2.5%–2.8%</strong> among the top 10,000 ranked domains.
+        </p>
+      </article>
+      <article class="concept-card">
+        <h2>3. Verified Bot Execution</h2>
+        <p>
+          IP-verified traces on <a href="https://uatracer.com/" target="_blank" rel="noopener noreferrer">uatracer.com</a> show <code>ClaudeBot</code> and <code>GPTBot</code> fetch JS/CSS without executing scripts, whereas <code>OAI-SearchBot</code> executes JS via Chromium.
+        </p>
+      </article>
+    </section>
+
+    <div id="architecture-section" class="live-demo-anchor" tabindex="-1"></div>
+
+    <figure class="diagram-card" aria-labelledby="arch-title">
+      <div class="arch-head">
+        <span class="arch-kicker">Architecture</span>
+        <span id="arch-title" class="arch-heading">SSRF-hardened streaming HTMLRewriter visibility pipeline</span>
+      </div>
+
+      <div class="arch-origin-zone">
+        <div class="arch-zone-label">Cloudflare Worker Edge · Zero JavaScript execution during audit</div>
+        <div class="arch-flow">
+          <section class="arch-node arch-node-client" aria-label="Audit inputs">
+            <span class="arch-node-tag">Inputs</span>
+            <h3 class="arch-node-title">4 Live Fixtures, Public HTTPS, or Pasted HTML</h3>
+            <code class="arch-code-pill">POST /api/audit-fixture · /api/audit-url · /api/analyze-html</code>
+            <ul class="arch-bullets">
+              <li><strong>SSRF Gate (<code>src/ssrf.ts</code>):</strong> enforces <code>https://</code> port 443, rejects RFC1918, loopback, CGNAT, link-local, metadata (<code>169.254.169.254</code>), IPv6 literals, and validates every <code>redirect: "manual"</code> hop.</li>
+              <li><strong>Bounded Read:</strong> caps wire stream at 512 KiB and 8 s timeout with selectable crawler <code>User-Agent</code>.</li>
+            </ul>
+          </section>
+
+          <div class="arch-connector" aria-hidden="true">
+            <span class="arch-edge-label">Raw Wire HTML</span>
+            <svg class="arch-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none">
+              <path d="M12 4v14m0 0-5-5m5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <section class="arch-node arch-node-broker" aria-label="Streaming HTMLRewriter Auditor">
+            <span class="arch-node-tag">Streaming Parser</span>
+            <h3 class="arch-node-title">HTMLRewriter Auditor <code class="arch-inline-file">src/auditor.ts</code></h3>
+            <ol class="arch-steps">
+              <li>Separate visible body prose from <code>&lt;script&gt;</code>, <code>&lt;style&gt;</code>, <code>&lt;svg&gt;</code>, <code>&lt;noscript&gt;</code>, and <code>&lt;template&gt;</code>/<code>[hidden]</code></li>
+              <li>Measure <code>__NEXT_DATA__</code>, <code>__NUXT__</code>, <code>self.__next_f.push</code>, and JSON-LD bytes</li>
+              <li>Inspect mount containers (<code>#root</code>, <code>#app</code>, <code>#__next</code>, <code>&lt;app-root&gt;</code>) for child depth and words</li>
+              <li>Cross-check naive empty-mount regex against deferred streaming SSR content</li>
+            </ol>
+            <p class="arch-footnote">Node tests run the parity state-machine parser when <code>HTMLRewriter</code> is unavailable.</p>
+          </section>
+
+          <div class="arch-connector" aria-hidden="true">
+            <span class="arch-edge-label">Verdict</span>
+            <svg class="arch-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none">
+              <path d="M12 4v14m0 0-5-5m5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <div class="arch-outcomes" aria-label="Classification outcomes">
+            <section class="arch-node arch-node-allow" aria-label="Crawler-readable outputs">
+              <span class="arch-status arch-status-allow">VISIBLE IN WIRE HTML</span>
+              <h3 class="arch-node-title">SSR Content-Rich &amp; Hydration-Heavy</h3>
+              <code class="arch-code-pill arch-code-allow">Prose arrives before JS runs</code>
+              <div class="arch-chip-row" aria-label="Header directives">
+                <span class="arch-chip">X-Robots-Tag</span>
+                <span class="arch-chip">Content-Usage</span>
+                <span class="arch-chip">meta[robots]</span>
+              </div>
+            </section>
+
+            <section class="arch-node arch-node-deny" aria-label="Blind or ambiguous outputs">
+              <span class="arch-status arch-status-deny">BLIND OR AMBIGUOUS</span>
+              <h3 class="arch-node-title">Empty SPA Shell vs. Streaming Deferred</h3>
+              <code class="arch-code-pill arch-code-deny">0 body words vs. &lt;template hidden&gt;</code>
+              <p class="arch-note">Flags naive regex false positives when streaming SSR pairs empty #root with deferred prose.</p>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <section class="arch-worker-bar" aria-label="Browser Preview Verification">
+        <div class="arch-worker-head">
+          <h3 class="arch-worker-title">Browser Rendered Comparison <code class="arch-inline-file">public/fixtures/*.js</code></h3>
+          <span class="arch-worker-badge">Same-Origin Iframe</span>
+        </div>
+        <p class="arch-worker-desc">
+          The workbench loads the identical Worker fixture URL into a sandboxed iframe so readers compare raw non-JS crawler words directly against post-JS browser-rendered words.
+        </p>
+      </section>
+
+      <figcaption>
+        All remote URL fetches pass through manual-redirect SSRF validation and bounded streaming reads in <code>src/ssrf.ts</code> before <code>src/auditor.ts</code> extracts metrics without executing fetched JavaScript.
+      </figcaption>
+    </figure>
+  </main>
+</body>
+</html>
